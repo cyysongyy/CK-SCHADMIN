@@ -3149,25 +3149,27 @@ const SEL_DOMAIN_COLORS = {
 const SEL_STATUS_BADGE = {已完成:'badge-green',進行中:'badge-blue',已報名:'badge-yellow',規劃中:'badge-gray'};
 
 // ── 圍圈輪值表資料（115上學期，週四 3:00~3:20）
+// 來源：雲端「115學年度上學期週四下午品格SEL圍圈輪值表 - 分組版」
+// https://drive.google.com/file/d/15IPm4RKCiGmmhYRP-i1py4yMNDk1t01C/view
+// 第 10、12 週不輪值（月考／活動）。換學期時整份換成新學年度的輪值表。
+// Ybot 每週四 08:00 的 Telegram 推播也是讀這個陣列。
 const SEL_ROTATION = [
-  { week:2,  date:'2026/9/10',  theme:'感恩', A:'黃于玲', B:'楊凱琪' },
-  { week:3,  date:'2026/9/17',  theme:'感恩', A:'張曉鈴', B:'吳惠雅' },
-  { week:4,  date:'2026/9/24',  theme:'熱情', A:'王怡文', B:'陳英曉' },
-  { week:5,  date:'2026/10/1',  theme:'熱情', A:'陳永芝', B:'黃于玲' },
-  { week:6,  date:'2026/10/8',  theme:'自制', A:'黃雅玲', B:'張曉鈴' },
-  { week:7,  date:'2026/10/15', theme:'自制', A:'王瑞明', B:'王怡文' },
-  { week:8,  date:'2026/10/22', theme:'堅毅', A:'林瑞芳', B:'陳永芝' },
-  { week:9,  date:'2026/10/29', theme:'堅毅', A:'蔡幸華', B:'林瑞芳' },
-  { week:10, date:'2026/11/5',  theme:'感恩', A:'黃于玲', B:'楊凱琪' },
-  { week:11, date:'2026/11/12', theme:'感恩', A:'張曉鈴', B:'吳惠雅' },
-  { week:12, date:'2026/11/19', theme:'熱情', A:'王怡文', B:'陳英曉' },
-  { week:13, date:'2026/11/26', theme:'熱情', A:'陳永芝', B:'黃于玲' },
-  { week:14, date:'2026/12/3',  theme:'自制', A:'黃雅玲', B:'張曉鈴' },
-  { week:15, date:'2026/12/10', theme:'自制', A:'王瑞明', B:'王怡文' },
-  { week:16, date:'2026/12/17', theme:'堅毅', A:'林瑞芳', B:'陳永芝' },
-  { week:17, date:'2026/12/24', theme:'堅毅', A:'蔡幸華', B:'林瑞芳' },
-  { week:18, date:'2026/12/31', theme:'感恩', A:'黃于玲', B:'楊凱琪' },
-  { week:19, date:'2027/1/7',   theme:'感恩', A:'張曉鈴', B:'吳惠雅' },
+  { week:2,  date:'2026/9/10',  theme:'堅毅', A:'陳永芝', B:'吳惠雅' },
+  { week:3,  date:'2026/9/17',  theme:'堅毅', A:'黃雅玲', B:'蔡幸華' },
+  { week:4,  date:'2026/9/24',  theme:'感恩', A:'林瑞芳', B:'陳英曉' },
+  { week:5,  date:'2026/10/1',  theme:'感恩', A:'楊凱棋', B:'黃于玲' },
+  { week:6,  date:'2026/10/8',  theme:'熱情', A:'王瑞明', B:'王怡文' },
+  { week:7,  date:'2026/10/15', theme:'熱情', A:'羅昭倫', B:'陳永芝' },
+  { week:8,  date:'2026/10/22', theme:'自制', A:'吳惠雅', B:'黃雅玲' },
+  { week:9,  date:'2026/10/29', theme:'自制', A:'蔡幸華', B:'林瑞芳' },
+  { week:11, date:'2026/11/12', theme:'堅毅', A:'陳英曉', B:'楊凱棋' },
+  { week:13, date:'2026/11/26', theme:'堅毅', A:'黃于玲', B:'王瑞明' },
+  { week:14, date:'2026/12/3',  theme:'感恩', A:'王怡文', B:'羅昭倫' },
+  { week:15, date:'2026/12/10', theme:'感恩', A:'陳永芝', B:'吳惠雅' },
+  { week:16, date:'2026/12/17', theme:'熱情', A:'黃雅玲', B:'蔡幸華' },
+  { week:17, date:'2026/12/24', theme:'熱情', A:'林瑞芳', B:'陳英曉' },
+  { week:18, date:'2026/12/31', theme:'自制', A:'楊凱棋', B:'黃于玲' },
+  { week:19, date:'2027/1/7',   theme:'自制', A:'王瑞明', B:'王怡文' },
 ];
 
 const SEL_THEME_COLOR = {
