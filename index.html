@@ -8,6 +8,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.4.4/lz-string.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -321,16 +322,12 @@
     <div style="font-size:52px;margin-bottom:14px">🏫</div>
     <div style="font-size:21px;font-weight:700;color:#1e293b;margin-bottom:4px">Young校務管理系統</div>
     <div style="font-size:13px;color:#64748b;margin-bottom:32px">辰光國民小學</div>
-    <input id="authInput" type="password" placeholder="請輸入密碼"
-      onkeydown="if(event.key==='Enter')doLogin()"
-      style="width:100%;padding:13px 16px;border:2px solid #e2e8f0;border-radius:10px;font-size:15px;outline:none;margin-bottom:8px;box-sizing:border-box;transition:border-color .2s"
-      onfocus="this.style.borderColor='#2563eb'" onblur="this.style.borderColor='#e2e8f0'">
-    <div id="authErr" style="display:none;color:#dc2626;font-size:12px;margin-bottom:8px;text-align:left;padding-left:4px">❌ 密碼錯誤，請再試一次</div>
-    <button onclick="doLogin()"
+    <button onclick="doLogin()" id="authBtn"
       style="width:100%;padding:13px;background:#1d4ed8;color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;margin-top:4px;letter-spacing:.5px">
-      進入系統 →
+      使用 Google 帳號登入
     </button>
-    <div style="margin-top:20px;font-size:11px;color:#cbd5e1">首次登入後，此裝置將自動記住，無需重複輸入</div>
+    <div id="authErr" style="display:none;color:#dc2626;font-size:13px;margin-top:10px"></div>
+    <div style="margin-top:20px;font-size:11px;color:#94a3b8">只有授權的 Google 帳號可以進入。教職員與成績資料存在雲端，登入後才會載入。</div>
   </div>
 </div>
 
@@ -1421,11 +1418,11 @@
       <div class="form-row">
         <div class="form-group">
           <label class="form-label">電話（市話）</label>
-          <input class="form-control" id="sf_phone" placeholder="例：05-7825638">
+          <input class="form-control" id="sf_phone" placeholder="例：05-1234567">
         </div>
         <div class="form-group">
           <label class="form-label">手機</label>
-          <input class="form-control" id="sf_mobile" placeholder="例：0919050682">
+          <input class="form-control" id="sf_mobile" placeholder="例：0912345678">
         </div>
       </div>
       <div class="form-group">
@@ -1578,41 +1575,45 @@ const GAS_TRAINING_URL = ''; // 已改用 Firebase，不需要此 URL
 // ═══════════════════════════════════════════════════════════════
 //  AUTH  ── localStorage 一次性密碼，記住後不需重複輸入
 // ═══════════════════════════════════════════════════════════════
-const _AUTH_KEY = 'yk_auth_v1';
-const _AUTH_PWD = '1204'; // ← 修改此處可更換密碼
+// 用 Google 帳號（Firebase Auth）登入，只允許下列帳號。
+// 雲端資料庫的安全規則也要設成只有這個帳號能讀寫，資料才真正受保護。
+const _ALLOWED_EMAIL = 'cyysongyy@gmail.com';
+const _fbAuth = firebase.auth();
+localStorage.removeItem('yk_auth_v1'); // 舊的密碼登入紀錄不再使用
 
-(function checkAuth() {
+function _authMsg(t) {
+  const err = document.getElementById('authErr');
+  if (!err) return;
+  err.textContent = t || '';
+  err.style.display = t ? 'block' : 'none';
+}
+_fbAuth.onAuthStateChanged(u => {
   const overlay = document.getElementById('authOverlay');
-  if (!overlay) return;
-  if (localStorage.getItem(_AUTH_KEY) === 'granted') {
-    overlay.style.display = 'none';   // 已認證 → 直接隱藏
+  if (u && u.email === _ALLOWED_EMAIL && u.emailVerified) {
+    if (overlay) overlay.style.display = 'none';
+    _authMsg('');
+    if (window.startFbSync) window.startFbSync();
+  } else {
+    if (overlay) overlay.style.display = 'flex';
+    if (u) { _authMsg('這個帳號沒有權限：' + u.email); _fbAuth.signOut(); }
   }
-  // 未認證時 overlay 預設 display:flex 保持顯示
-  // 自動聚焦密碼欄
-  setTimeout(() => {
-    const inp = document.getElementById('authInput');
-    if (inp && overlay.style.display !== 'none') inp.focus();
-  }, 100);
-})();
+});
 
 function doLogin() {
-  const inp = document.getElementById('authInput');
-  const err = document.getElementById('authErr');
-  if (inp.value === _AUTH_PWD) {
-    localStorage.setItem(_AUTH_KEY, 'granted');
-    document.getElementById('authOverlay').style.display = 'none';
-    err.style.display = 'none';
-  } else {
-    err.style.display = 'block';
-    inp.value = '';
-    inp.focus();
-  }
+  _authMsg('');
+  const pv = new firebase.auth.GoogleAuthProvider();
+  _fbAuth.signInWithPopup(pv).catch(e => {
+    if (e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')) {
+      _fbAuth.signInWithRedirect(pv); return;
+    }
+    if (e && (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request')) return;
+    _authMsg('登入失敗：' + (e && e.message || e));
+  });
 }
 
 function doLogout() {
-  if (!confirm('確定要登出？下次開啟需重新輸入密碼。')) return;
-  localStorage.removeItem(_AUTH_KEY);
-  location.reload();
+  if (!confirm('確定要登出？')) return;
+  _fbAuth.signOut().then(() => location.reload());
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -1861,66 +1862,66 @@ let trainings = [
 
 // ── 教職員名冊 ──
 let staffList = [
-  {id:1, name:'黃雅玲', gender:'女', unit:'教導處', title:'教師兼教導處教導主任', rank:'教師', birth:'0531022', age:58,
-   edu:'國立中正大學教育學系碩士畢業', startDate:'0780801', currentDate:'1010801',
-   salary:'650薪點', phone:'05-7825638 / 0919050682',
-   exp:'辰光國小教師、口湖鄉成龍國民小學教師兼教導主任、雲林縣口湖鄉金湖國民小學教師',
-   addr:'雲林縣口湖港西村中路77之3號', note:''},
-  {id:2, name:'陳英曉', gender:'男', unit:'總務處', title:'教師兼總務處總務主任', rank:'教師', birth:'0610308', age:51,
-   edu:'國立中正大學戰略暨國際事務研究所碩士畢業', startDate:'0900801', currentDate:'0930801',
-   salary:'650薪點', phone:'05-7824285 / 0921546075',
-   exp:'辰光國小教師、臺北市文山區興德國民小學教師',
-   addr:'雲林縣北港鎮文仁路235號', note:''},
-  {id:3, name:'蔡幸華', gender:'女', unit:'教導處', title:'教師兼教導處教務組長', rank:'教師', birth:'0600207', age:52,
-   edu:'國立嘉義大學初等教育學系大學畢業', startDate:'0840801', currentDate:'0910801',
-   salary:'625薪點', phone:'05-7839795',
-   exp:'辰光國小教師、雲林縣四湖鄉東光國民小學教師、澎湖縣七美鄉七美國民小學教師',
-   addr:'雲林縣北港鎮新街里慶華街157巷38號', note:''},
-  {id:4, name:'林瑞芳', gender:'女', unit:'教導處', title:'代理教師兼教導處訓導組長', rank:'代理教師', birth:'0611001', age:50,
-   edu:'私立輔仁大學經濟學系大學畢業', startDate:'0860830', currentDate:'1110801',
-   salary:'190薪點', phone:'05-2838193 / 0952153547',
-   exp:'辰光國小代理教師、雲林縣北港鎮辰光國民小學代理教師（多次）',
-   addr:'嘉義市西區頭港里2鄰玉山路1000巷2之1號', note:''},
-  {id:5, name:'周貞妮', gender:'女', unit:'教導處', title:'教師', rank:'教師', birth:'0781108', age:33,
-   edu:'國立臺中教育大學台灣語文學系大學畢業', startDate:'1021101', currentDate:'1110801',
-   salary:'275薪點', phone:'0920578118',
-   exp:'辰光國小教師、桃園市中壢區信義國民小學教師、臺中市大甲區日南國民小學代理教師',
-   addr:'雲林縣虎尾中興1-1號', note:''},
-  {id:6, name:'王怡文', gender:'男', unit:'教導處', title:'教師', rank:'教師', birth:'0610617', age:51,
-   edu:'國立屏東師範學院數理教育學系大學畢業', startDate:'0850801', currentDate:'1050801',
-   salary:'625薪點', phone:'05-7811175 / 0919554368',
-   exp:'辰光國小教師、雲林縣北港鎮好收國民小學教師兼導師、嘉義縣布袋鎮新岑國民小學教師兼教導主任',
-   addr:'嘉義縣六腳鄉崙陽村11鄰崙子195號', note:''},
-  {id:7, name:'黃于玲', gender:'女', unit:'教導處', title:'教師兼教導處導師', rank:'教師', birth:'0710305', age:41,
-   edu:'國立臺南師範學院體育學系大學畢業', startDate:'0940801', currentDate:'1060801',
-   salary:'475薪點', phone:'05-7922517 / 0911100018',
-   exp:'辰光國小教師、雲林縣水林鄉蕉松國民小學教師',
-   addr:'雲林縣北港鎮好收庄路39-2號', note:''},
-  {id:8, name:'王瑞明', gender:'男', unit:'教導處', title:'教師兼教導處導師兼總務', rank:'教師', birth:'0521012', age:59,
-   edu:'私立中原大學數學系大學畢業', startDate:'0800801', currentDate:'0990801',
-   salary:'625薪點', phone:'05-7838584 / 0910-378584',
-   exp:'辰光國小教師兼導師、雲林縣元長鄉客厝國民小學教師、雲林縣水林鄉蕉松國民小學教師',
-   addr:'雲林縣北港鎮草勝伯街51號', note:''},
-  {id:9, name:'張曉鈴', gender:'女', unit:'教導處', title:'教師兼教導處導師', rank:'教師', birth:'0620407', age:50,
-   edu:'國立政治大學地政學系大學畢業', startDate:'0890801', currentDate:'1010801',
-   salary:'575薪點', phone:'0937922855',
-   exp:'辰光國小教師兼教導處導師、嘉義市林森國民小學教師兼衛生組長、花蓮縣花蓮市國福國民小學教師',
-   addr:'嘉義市西區護忠路103號', note:''},
-  {id:10, name:'陳永芝', gender:'女', unit:'教導處', title:'代理教師', rank:'代理教師', birth:'0661107', age:45,
-   edu:'真理大學應用外語系大學畢業', startDate:'0950831', currentDate:'1110829',
-   salary:'170薪點', phone:'0932589909',
-   exp:'辰光國小代理教師、雲林縣北辰國民小學代理教師、雲林縣北港鎮育英國民小學代理教師',
-   addr:'雲林縣北港鎮東暘里6鄰民生路28之1號', note:''},
-  {id:11, name:'蔡淑真', gender:'女', unit:'教導處', title:'護理師', rank:'士(生)級或師(三)級', birth:'0550902', age:56,
-   edu:'大同技術學院社會工作與服務管理系大學畢業', startDate:'0890905', currentDate:'0970401',
-   salary:'師(三)級年功俸12級590點', phone:'05-7830338 / 0930019081',
-   exp:'辰光國小護理師、雲林縣口湖鄉衛生所護士、雲林縣口湖鄉衛生所護士',
-   addr:'雲林縣北港鎮復里20鄰大同路351之2號3樓', note:'職編W610010'},
-  {id:12, name:'陳建村', gender:'男', unit:'總務處', title:'工友', rank:'無資位', birth:'0530915', age:58,
-   edu:'私立南開工商專科學校五專畢業', startDate:'0880710', currentDate:'0880710',
-   salary:'150點', phone:'',
-   exp:'辰光國小工友',
-   addr:'雲林縣北港鎮大同路176號', note:''},
+  {id:1, name:'黃雅玲', gender:'女', unit:'教導處', title:'教師兼教導處教導主任', rank:'教師', birth:'', age:'',
+   edu:'', startDate:'', currentDate:'',
+   salary:'', phone:'',
+   exp:'',
+   addr:'', note:''},
+  {id:2, name:'陳英曉', gender:'男', unit:'總務處', title:'教師兼總務處總務主任', rank:'教師', birth:'', age:'',
+   edu:'', startDate:'', currentDate:'',
+   salary:'', phone:'',
+   exp:'',
+   addr:'', note:''},
+  {id:3, name:'蔡幸華', gender:'女', unit:'教導處', title:'教師兼教導處教務組長', rank:'教師', birth:'', age:'',
+   edu:'', startDate:'', currentDate:'',
+   salary:'', phone:'',
+   exp:'',
+   addr:'', note:''},
+  {id:4, name:'林瑞芳', gender:'女', unit:'教導處', title:'代理教師兼教導處訓導組長', rank:'代理教師', birth:'', age:'',
+   edu:'', startDate:'', currentDate:'',
+   salary:'', phone:'',
+   exp:'',
+   addr:'', note:''},
+  {id:5, name:'周貞妮', gender:'女', unit:'教導處', title:'教師', rank:'教師', birth:'', age:'',
+   edu:'', startDate:'', currentDate:'',
+   salary:'', phone:'',
+   exp:'',
+   addr:'', note:''},
+  {id:6, name:'王怡文', gender:'男', unit:'教導處', title:'教師', rank:'教師', birth:'', age:'',
+   edu:'', startDate:'', currentDate:'',
+   salary:'', phone:'',
+   exp:'',
+   addr:'', note:''},
+  {id:7, name:'黃于玲', gender:'女', unit:'教導處', title:'教師兼教導處導師', rank:'教師', birth:'', age:'',
+   edu:'', startDate:'', currentDate:'',
+   salary:'', phone:'',
+   exp:'',
+   addr:'', note:''},
+  {id:8, name:'王瑞明', gender:'男', unit:'教導處', title:'教師兼教導處導師兼總務', rank:'教師', birth:'', age:'',
+   edu:'', startDate:'', currentDate:'',
+   salary:'', phone:'',
+   exp:'',
+   addr:'', note:''},
+  {id:9, name:'張曉鈴', gender:'女', unit:'教導處', title:'教師兼教導處導師', rank:'教師', birth:'', age:'',
+   edu:'', startDate:'', currentDate:'',
+   salary:'', phone:'',
+   exp:'',
+   addr:'', note:''},
+  {id:10, name:'陳永芝', gender:'女', unit:'教導處', title:'代理教師', rank:'代理教師', birth:'', age:'',
+   edu:'', startDate:'', currentDate:'',
+   salary:'', phone:'',
+   exp:'',
+   addr:'', note:''},
+  {id:11, name:'蔡淑真', gender:'女', unit:'教導處', title:'護理師', rank:'士(生)級或師(三)級', birth:'', age:'',
+   edu:'', startDate:'', currentDate:'',
+   salary:'', phone:'',
+   exp:'',
+   addr:'', note:'職編W610010'},
+  {id:12, name:'陳建村', gender:'男', unit:'總務處', title:'工友', rank:'無資位', birth:'', age:'',
+   edu:'', startDate:'', currentDate:'',
+   salary:'', phone:'',
+   exp:'',
+   addr:'', note:''},
 ];
 let nextStaffId = 13;
 let editingStaffId = null;
@@ -4018,7 +4019,10 @@ document.querySelectorAll('.modal-overlay').forEach(m=>{
   // Load persisted data from localStorage (fast, instant)
   loadData();
 
-  // Firebase 即時同步監聽
+  // Firebase 即時同步監聽（登入授權帳號後才開始）
+  window.startFbSync = function() {
+  if (window._ckSyncStarted) return;
+  window._ckSyncStarted = true;
   _fbRef.on('value', snapshot => {
     const d = snapshot.val();
     if(!d) {
@@ -4052,7 +4056,10 @@ document.querySelectorAll('.modal-overlay').forEach(m=>{
         if(pid==='page-duty')     renderDutyTable && renderDutyTable();
       }
     } catch(e){}
-  }, err => console.warn('Firebase listener error:', err));
+  }, err => { window._ckSyncStarted = false; console.warn('Firebase listener error:', err); });
+  };
+  const _u = _fbAuth.currentUser;
+  if (_u && _u.email === _ALLOWED_EMAIL && _u.emailVerified) window.startFbSync();
 
   // 學期徽章
   document.getElementById('semBadge').textContent    = SEM_LABEL;
