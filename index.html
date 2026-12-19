@@ -4839,5 +4839,28 @@ document.addEventListener('DOMContentLoaded', ()=>{
 });
 
 </script>
+<script>
+/* ── School Hub 整合：在 Hub 裡隱藏重複的頁面、支援 #頁面 直接開啟、?embed=1 只顯示單一頁 ── */
+(function(){
+  var inHub=false;
+  try{ inHub = window.top!==window.self && /\/school-hub\//i.test(window.parent.location.pathname); }catch(e){}
+  var embed = /[?&]embed=1\b/.test(location.search);
+  function navBtn(id){ return document.querySelector('.nav-item[onclick*="showPage(\''+id+'\'"]'); }
+  if(embed){
+    var st=document.createElement('style');
+    st.textContent='.sidebar,.topbar,.sidebar-overlay{display:none!important}.main{margin:0!important;padding:16px!important;min-height:100vh!important}';
+    document.head.appendChild(st);
+  } else if(inHub){
+    // Hub 已有「SEL 校本課程」和「會議」入口，這裡不再重複
+    ['sel','meeting'].forEach(function(id){ var b=navBtn(id); if(b) b.style.display='none'; });
+  }
+  function applyHash(){
+    var id=location.hash.slice(1);
+    if(id && /^[a-z]+$/.test(id) && document.getElementById('page-'+id)) window.showPage(id, navBtn(id));
+  }
+  window.addEventListener('hashchange', applyHash);
+  if(document.readyState==='complete') applyHash(); else window.addEventListener('load', applyHash);
+})();
+</script>
 </body>
 </html>
